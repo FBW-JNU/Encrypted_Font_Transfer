@@ -12,6 +12,25 @@ from .common import ber_result, generate, load_model, projected_bits
 METHODS = ("StegaStamp", "RiHoop", "InstanceWmk", "SepMark", "QuatMom", "MultiHist", "Ours")
 
 
+def verify_ber_threshold(method, image, ber_threshold: float):
+    """Attack-only binary oracle: rejected iff BER >= ber_threshold (accepted iff BER < ber_threshold).
+
+    For a 128-bit watermark and ber_threshold=0.10, rejection requires at least
+    13 incorrect bits (12/128 = 0.09375 < 0.10, 13/128 = 0.1015625 >= 0.10).
+    """
+    threshold = float(ber_threshold)
+    result = extract_ber(method, image)
+    ber = float(result["ber"])
+    rejected = ber >= threshold
+    return {
+        "accepted": not rejected,
+        "rejected": rejected,
+        "ber": ber,
+        "error_bits": int(result["error_bits"]),
+        "total_bits": int(result.get("total_bits", len(method.bits))),
+    }
+
+
 class Ours:
     def __init__(self, config, key):
         self.device = config["device"]
@@ -26,8 +45,13 @@ class Ours:
         with torch.no_grad():
             return self.model.netExt(image.to(self.device))[0].detach().cpu()
 
-    def verify(self, image):
-        raise NotImplementedError("no calibrated binary verification rule is supplied for the main checkpoint")
+    def verify(self, image, ber_threshold: float | None = None):
+        if ber_threshold is None:
+            raise NotImplementedError(
+                "no calibrated binary verification rule is supplied for the main checkpoint; "
+                "pass an explicit attack-only ber_threshold (e.g., 0.10) for HopSkipJump"
+            )
+        return verify_ber_threshold(self, image, ber_threshold)["accepted"]
 
 
 class External:
@@ -43,7 +67,9 @@ class External:
     def extract(self, image):
         return self.impl.extract(image=image)
 
-    def verify(self, image):
+    def verify(self, image, ber_threshold: float | None = None):
+        if ber_threshold is not None:
+            return verify_ber_threshold(self, image, ber_threshold)["accepted"]
         return self.impl.verify(image=image)
 
 
