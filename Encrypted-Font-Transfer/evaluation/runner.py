@@ -25,6 +25,10 @@ def attack_seed(base_seed, sample_id, condition):
 
 
 def evaluate_ber(config, conditions, hsj=None):
+    if hsj:
+        target_ber = float(config.get("hopskipjump", {}).get("target_ber", 0.10))
+        if not 0 < target_ber <= 1:
+            raise ValueError("hopskipjump.target_ber must be in (0, 1]")
     output = start_output(config)
     data = load_dataset(config["dataset"])
     samples = fixed_samples(data, config, output)
@@ -99,7 +103,10 @@ def evaluate_ber(config, conditions, hsj=None):
                 continue
             subset = [row for row in rows.values() if row.get("method") == item["method"]
                       and row.get("condition") == "hopskipjump" and row.get("status") == "ok"]
-            item["attack_success_rate"] = (sum(bool(row.get("decision_changed")) for row in subset) / len(subset)
+            item["target_ber"] = target_ber
+            item["attack_success_rate"] = (sum(row["ber_after"] >= target_ber for row in subset) / len(subset)
+                                           if subset else None)
+            item["decision_change_rate"] = (sum(bool(row.get("decision_changed")) for row in subset) / len(subset)
                                            if subset else None)
             item["mean_queries"] = (sum(row["queries"] for row in subset) / len(subset)
                                     if subset else None)

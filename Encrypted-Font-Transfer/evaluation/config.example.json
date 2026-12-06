@@ -26,6 +26,7 @@
     "motion_angle": 25
   },
   "hopskipjump": {
+    "target_ber": 0.10,
     "max_queries": 156,
     "max_iter": 10
   },
