@@ -6,6 +6,19 @@ from src.metrics import calibrate_threshold, summarize
 
 
 class MetricsTest(unittest.TestCase):
+    def test_per_user_accuracy_matches_weighted_closed_set_top1(self):
+        users = ["alice", "bob"]
+        probabilities = torch.tensor([[0.6, 0.4], [0.2, 0.8], [0.4, 0.6], [0.9, 0.1]])
+        labels = torch.tensor([0, 0, 1, 2])
+        for threshold in (0.0, 0.95):
+            with self.subTest(threshold=threshold):
+                report = summarize(probabilities, labels, threshold, users)
+                per_user = report["per_user_accuracy"]
+                self.assertEqual(per_user, {"alice": 0.5, "bob": 1.0})
+                counts = {name: int((labels == index).sum()) for index, name in enumerate(users)}
+                weighted = sum(counts[name] * per_user[name] for name in users) / sum(counts.values())
+                self.assertAlmostEqual(weighted, report["closed_set_top1_accuracy"])
+
     def test_validation_threshold_respects_unknown_limit(self):
         probabilities = torch.tensor(
             [
@@ -33,4 +46,3 @@ class MetricsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
