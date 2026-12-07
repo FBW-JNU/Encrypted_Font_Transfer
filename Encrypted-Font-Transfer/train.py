@@ -41,9 +41,8 @@ def main():
     user_key = load_or_create_key(model_path, resume=RESUME)
     checkpoint_path = model_path / "model.pth"
     if RESUME:
-        model.load_state_dict(torch.load(checkpoint_path, map_location=DEVICE))
+        model.load_state_dict(torch.load(checkpoint_path, map_location=DEVICE), strict=True)
 
-    model.keyHashNet.requires_grad_(False)
     total_steps = EPOCHS * len(train_loader)
     progress = tqdm(total=total_steps, desc="training", unit="batch", dynamic_ncols=True)
 
