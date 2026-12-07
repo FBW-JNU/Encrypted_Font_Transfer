@@ -26,15 +26,16 @@ def summarize(
         matrix[expected, actual] += 1
     known = truth < user_count
     unknown = ~known
-    closed = probabilities.argmax(dim=1)
+    known_truth = truth[known]
+    closed_correct = probabilities.argmax(dim=1)[known] == known_truth
     per_user = {}
     for index, name in enumerate(user_ids):
-        mask = truth == index
-        per_user[name] = float((predicted[mask] == index).float().mean()) if bool(mask.any()) else 0.0
+        mask = known_truth == index
+        per_user[name] = float(closed_correct[mask].float().mean()) if bool(mask.any()) else 0.0
     return {
         "threshold": float(threshold),
         "watermarked_top1_accuracy": float((predicted[known] == truth[known]).float().mean()),
-        "closed_set_top1_accuracy": float((closed[known] == truth[known]).float().mean()),
+        "closed_set_top1_accuracy": float(closed_correct.float().mean()),
         "unknown_recall": float((predicted[unknown] == user_count).float().mean()),
         "unknown_false_attribution_rate": float((predicted[unknown] != user_count).float().mean()),
         "overall_accuracy": float((predicted == truth).float().mean()),
@@ -69,4 +70,3 @@ def calibrate_threshold(
         raise RuntimeError("no validation threshold satisfies the unknown false-attribution limit")
     _, threshold, report = max(eligible, key=lambda row: row[0])
     return threshold, report
-
