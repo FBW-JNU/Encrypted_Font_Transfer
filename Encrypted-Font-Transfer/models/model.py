@@ -414,8 +414,11 @@ class HashNet(nn.Module):
                 nn.init.xavier_uniform_(p)
 
     def forward(self, x):
-        x=x.cuda()
         return self.sig(self.fc(x))
+
+    @torch.no_grad()
+    def target_bits(self, encoded_key):
+        return self(encoded_key).round()
 
 
 
@@ -470,7 +473,7 @@ class TRGAN(nn.Module):
         self.OCR_criterion = CTCLoss(zero_infinity=True, reduction='none')
         self.l2loss = nn.MSELoss()
         self.l1loss = nn.L1Loss()
-        self.keyHashNet = HashNet ().to(DEVICE)
+        self.keyHashNet = HashNet().to(DEVICE).requires_grad_(False)
         self.noise_layers = Noiser()
 
 
@@ -491,7 +494,7 @@ class TRGAN(nn.Module):
                                                 lr=W_LR, betas=(0.0, 0.999), weight_decay=0, eps=1e-8)
         
         self.optimizer_Ext = torch.optim.Adam(self.netExt.parameters(),
-                                                lr=OCR_LR, betas=(0.0, 0.999), weight_decay=0, eps=1e-8)
+                                                lr=Ext_LR, betas=(0.0, 0.999), weight_decay=0, eps=1e-8)
 
         self.optimizers = [self.optimizer_G, self.optimizer_OCR, self.optimizer_D, self.optimizer_wl, self.optimizer_Ext]
 
@@ -964,7 +967,7 @@ class TRGAN(nn.Module):
 
         self.loss_G = self.loss_G1 + self.Lcycle1 + self.Lcycle2 + self.lda1 + self.lda2 - self.KLD
 
-        self.hashKey = torch.round(self.keyHashNet(self.key)).to(DEVICE)
+        self.hashKey = self.keyHashNet.target_bits(self.key)
 
         self.ext = self.netExt(self.noised_fake)
         self.loss_E = self.l2loss(self.hashKey, self.ext)
@@ -1197,8 +1200,7 @@ class TRGAN(nn.Module):
         self.backward_G()
 
     def optimize_Ext(self):
-        self.keyHashNet = HashNet().to(DEVICE)
-        self.hashKey = torch.round(self.keyHashNet(self.key)).to(DEVICE)
+        self.hashKey = self.keyHashNet.target_bits(self.key)
         self.forward()
         self.set_requires_grad([self.netExt], True)
         self.backward_Ext()
@@ -1336,6 +1338,4 @@ class TRGAN(nn.Module):
                     net.cuda(self.gpu_ids[0])
                 else:
                     torch.save(net.cpu().state_dict(), save_path)
-
-
 
