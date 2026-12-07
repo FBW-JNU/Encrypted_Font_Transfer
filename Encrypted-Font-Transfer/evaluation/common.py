@@ -193,8 +193,7 @@ def load_model(config):
 
 def projected_bits(model, key, device):
     encoded = (key.to(device) * 6 - 3).unsqueeze(0)
-    with torch.no_grad():
-        bits = torch.round(model.keyHashNet.sig(model.keyHashNet.fc(encoded))).reshape(-1)
+    bits = model.keyHashNet.target_bits(encoded).reshape(-1)
     if bits.numel() != 128:
         raise RuntimeError(f"projection returned {bits.numel()} bits, expected 128")
     return bits
